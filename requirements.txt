@@ -1,0 +1,15 @@
+# DCoT 项目依赖（推荐 Python 3.9+）
+# 已在 conda 环境 eeg_seed 上验证：torch 2.4.1+cu118 / CUDA 可用
+#
+# 注意：torch 最低要求 1.13（不是 1.12）——
+# src/training/trainer.py 的 torch.load(..., weights_only=False) 需要 torch>=1.13，
+# 装 1.12 会在加载检查点时报 TypeError。
+torch>=1.13
+numpy>=1.21
+scipy>=1.10
+scikit-learn>=1.0
+mne>=1.6
+matplotlib>=3.7
+pandas>=2.0
+pyyaml>=6.0
+tqdm>=4.60

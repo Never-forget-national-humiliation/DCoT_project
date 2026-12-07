@@ -1,0 +1,103 @@
+# ============================================================
+# DCoT 模型与实验超参数（SEED 数据集）
+# 论文：A Transformer based neural network for emotion recognition
+#       and visualizations of crucial EEG channels (Physica A)
+# ============================================================
+
+# ---------- 数据 ----------
+data:
+  # SEED 数据集根目录（含 ExtractedFeatures / Preprocessed_EEG 两个子目录）
+  seed_root: E:/AAA_scientific_studies/datas/SEED
+  # 预处理产物输出目录（相对项目根目录）
+  processed_dir: data/processed
+  # 原始特征来源：official = 官方 ExtractedFeatures 的 de_LDS；self = 用 de_features.py 自提取
+  feature_source: official
+  # 使用哪些 session（1/2/3）。默认三个 session 全部预处理：
+  #   被试内实验只用 session 1 的 15 个 trial（对应论文 12 训练 / 3 测试）；
+  #   被试间 LOSO 实验使用全部 45 个 trial（数据更多）。
+  sessions: [1, 2, 3]
+  # 样本时长（秒），论文：10 秒无重叠
+  window_sec: 10
+  # DE 特征时间分辨率：每秒 1 个点
+  sample_sec: 1
+  # 使用的频带索引（0=delta, 1=theta, 2=alpha, 3=beta, 4=gamma）
+  # 全频带 = [0,1,2,3,4]；单频带消融时改成如 [3]
+  bands: [0, 1, 2, 3, 4]
+
+# ---------- 模型 ----------
+model:
+  # 输入模式：
+  #   sequence = DW-CONV 沿时间滑动（论文主方案）
+  #   flatten  = 直接线性投影展平的 (T×C)，用于"无 DW-CONV"消融
+  #   patch    = ViT 式方块 patch 切分，用于 exp4 输入设计对比
+  input_mode: sequence
+  # DW-CONV 卷积核（频率维, 时间维），论文 Table 1：C×f = 5×3
+  # 频率维必须等于频带数（全覆盖），时间维 3 → 输出长度 1+(10-3)/1 = 8
+  dwconv_kernel: [5, 3]
+  # 卷积步长（时间维），论文未明说，默认 1
+  dwconv_stride: [1, 1]
+  # token 投影维度：DW-CONV 输出 8 维经线性投影到 64 维
+  # （论文未说明 8 维与 d_model 的衔接，此处按 ViT 惯例补全）
+  d_model: 64
+  # Transformer 编码器层数
+  n_layers: 5
+  # 多头注意力头数
+  n_heads: 8
+  # FFN 隐层维度
+  ffn_hidden: 1024
+  # Dropout（论文值 0.2；实测小样本下 0.2 明显欠拟合（约 71% vs 75%），
+  # 0.0 与 0.1 无显著差异，取 0.1 作为折中）
+  dropout: 0.1
+  # 位置嵌入类型：sinusoidal（论文公式 3，正弦/余弦编码）或 learnable
+  pos_encoding: sinusoidal
+  # 分类类别数（SEED 三分类：消极/中性/积极）
+  n_classes: 3
+  # patch 模式下的 patch 尺寸（时间, 频率），exp4 使用
+  patch_size: [5, 5]
+
+# ---------- 训练 ----------
+training:
+  optimizer: adam
+  # 论文报告 Adam + 余弦退火，最大学习率 8e-5；
+  # 但实测 8e-5 在 264 个训练样本下损失完全不下降（卡在 ln3≈1.099），
+  # 1e-3 时被试内准确率约 75%（12 次运行均值）。此处采用实测可用值，
+  # 论文值见 README 复现说明。
+  lr: 1.0e-3
+  # 权重衰减实测 0.01 会导致模型塌缩到单类别（ACC 34%），保持 0
+  weight_decay: 0.0
+  scheduler: cosine   # cosine | none（论文：余弦退火）
+  eta_min: 0.0
+  epochs: 100
+  batch_size: 32
+  # 早停耐心（null = 关闭），监控测试集准确率
+  early_stop_patience: null
+  # 是否报告测试集最优 epoch 的结果（false = 报告最后一个 epoch）
+  select_best: false
+  # 是否对 DE 特征做标准化（在训练集上拟合 mean/std，避免信息泄漏）
+  normalize: true
+  # 标准化方式：global | per_band | per_channel（实测 global 最优）
+  norm_mode: global
+
+# ---------- 实验协议 ----------
+experiment:
+  # 随机种子列表（论文：每个实验 10 个种子取平均）
+  seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  # 被试内 10 折交叉验证
+  n_folds: 10
+  # 被试内：每折 15 个 trial 划分成 12 训练 / 3 测试（每类各 1 个测试 trial）
+  n_train_trials: 12
+  n_test_trials: 3
+  # 参与实验的被试编号
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  # --debug 模式参数（快速跑通管线；轮数不宜太少，否则模型还没开始收敛，
+  # 结果会全部塌缩到随机水平 ~33%）
+  debug_subjects: [1, 2]
+  debug_seeds: [1, 2]
+  debug_folds: 2
+  debug_epochs: 50
+
+# ---------- 输出 ----------
+output:
+  checkpoint_dir: checkpoints
+  results_dir: results
+  figures_dir: results/figures

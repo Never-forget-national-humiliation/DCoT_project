@@ -1,0 +1,71 @@
+# ============================================================
+# DCoT 推荐配置（仅包含**本机实测验证过**的改动，2026-10 更新）
+#
+# 已验证有效：
+#   1. lr 1e-3（论文的 8e-5 完全不收敛）—— 单模型 ~75% → 见 README
+#   2. dropout 0.1（论文 0.2 在小样本下欠拟合）
+#   3. 合并 3 个 session（--session all，36/9 划分）：
+#      79.2 ± 8.9% 且方差减半（vs 单 session 的 75.2 ± 17.1%）
+#   4. 多种子集成（--ensemble）：平均 +4 分，方差 ±17% → ±13%
+#
+# 未验证/无效（保持论文结构）：
+#   - 小模型(d32)、per_feature 标准化：在单 session 协议下组合测试反而更差，
+#     未经充分验证，不推荐；可用 experiments/sweep_hyperparams.py 在云端搜索
+#   - 滑动窗口增数据、逐 session 标准化：实测无提升
+#
+# 用法（云端推荐）：
+#   python -m src.training.train_subject_dep --config configs/dcot_recommended.yaml \
+#          --session all --ensemble --resume
+# ============================================================
+
+data:
+  seed_root: E:/AAA_scientific_studies/datas/SEED
+  processed_dir: data/processed
+  feature_source: official
+  sessions: [1, 2, 3]
+  window_sec: 10
+  sample_sec: 1
+  bands: [0, 1, 2, 3, 4]
+
+model:
+  # 论文结构（已验证基线 75~79%）
+  input_mode: sequence
+  dwconv_kernel: [5, 3]
+  dwconv_stride: [1, 1]
+  d_model: 64
+  n_layers: 5
+  n_heads: 8
+  ffn_hidden: 1024
+  dropout: 0.1          # 论文 0.2 → 实测 0.1 更好
+  pos_encoding: sinusoidal
+  n_classes: 3
+  patch_size: [5, 5]
+
+training:
+  optimizer: adam
+  lr: 1.0e-3            # 论文 8e-5 不收敛，实测可用值
+  weight_decay: 0.0
+  scheduler: cosine
+  eta_min: 0.0
+  epochs: 100
+  batch_size: 32
+  early_stop_patience: null
+  select_best: false
+  normalize: true
+  norm_mode: global     # 实测 global ≥ per_band > per_channel
+
+experiment:
+  seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  n_folds: 10
+  n_train_trials: 12
+  n_test_trials: 3
+  subjects: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  debug_subjects: [1, 2]
+  debug_seeds: [1, 2]
+  debug_folds: 2
+  debug_epochs: 50
+
+output:
+  checkpoint_dir: checkpoints
+  results_dir: results
+  figures_dir: results/figures

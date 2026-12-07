@@ -1,1 +1,18 @@
-# DCoT project
+# 数据与产物不入库
+data/raw/
+data/processed/
+checkpoints/
+results/
+cloud_pack/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 编辑器
+.vscode/
+.idea/
+.ipynb_checkpoints/
